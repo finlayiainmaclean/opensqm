@@ -41,17 +41,24 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from loguru import logger
-from openmm import CustomCentroidBondForce, CustomCVForce, RMSDForce, System, unit
-from openmm.app import DCDReporter
+from openmm import (
+    CustomCentroidBondForce,
+    CustomCVForce,
+    LangevinMiddleIntegrator,
+    RMSDForce,
+    System,
+    unit,
+)
+from openmm.app import DCDReporter, Simulation
 from openmm.app.metadynamics import BiasVariable, Metadynamics
 from scipy.special import logsumexp
 from tqdm import tqdm
 
-from opensqm.modbind.escape import build_simulation
+from opensqm.md.platforms import make_simulation
 
 if TYPE_CHECKING:
     from opensqm.ctmd.config import CTMDSettings
-    from opensqm.modbind.states import PreparedState
+    from opensqm.ctmd.states import PreparedState
 
 # Residues that are neither the ligand nor part of the alignment frame.
 NON_PROTEIN_RESIDUES = frozenset({"LIG", "HOH", "SOL", "WAT", "NA", "CL", "MG", "K", "ZN"})
@@ -179,6 +186,27 @@ def build_metadynamics(
         config.hill_interval_steps,
     )
     return replace(state, system=system), meta
+
+
+def build_simulation(
+    state: PreparedState,
+    *,
+    temperature: unit.Quantity,
+    step_size: unit.Quantity,
+    friction: unit.Quantity,
+    seed: int,
+) -> Simulation:
+    """Build a Langevin simulation of ``state`` at ``temperature``, seeded and boxed."""
+    integrator = LangevinMiddleIntegrator(temperature, friction, step_size)
+    if seed:
+        integrator.setRandomNumberSeed(int(seed))
+    simulation = make_simulation(state.topology, state.system, integrator)
+    box_vectors = state.topology.getPeriodicBoxVectors()
+    if box_vectors is not None:
+        simulation.context.setPeriodicBoxVectors(*box_vectors)
+    simulation.context.setPositions(state.positions)
+    simulation.context.setVelocitiesToTemperature(temperature, int(seed) or None)
+    return simulation
 
 
 def run_ctmd_replica(

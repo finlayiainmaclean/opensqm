@@ -4,7 +4,7 @@ OpenMM auto-picks the fastest available platform whenever a ``Context`` or
 ``Simulation`` is built. A CLI run can override that here: :func:`set_platform`
 records a forced platform once at start-up, and every simulation built through
 :func:`make_simulation` / :func:`make_context` is pinned to it. This lets
-``run_mmgbsa`` / ``run_modbind`` guarantee they run on the GPU (CUDA on a Linux
+``run_mmgbsa`` / ``run_ctmd`` guarantee they run on the GPU (CUDA on a Linux
 GPU node, Metal/OpenCL on Apple Silicon) rather than silently dropping to the
 CPU platform when the fast one fails to initialise.
 

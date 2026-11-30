@@ -691,7 +691,7 @@ class SystemState:
 
     Produced by CpH as a minimum-energy frame (``system`` left ``None`` since the
     stripped per-state sub-topology has no matching system - the consumer builds
-    one), and reused as the base of modbinddg's ``PreparedState``. ``ligand``
+    one), and reused as the base of CTMD's ``PreparedState``. ``ligand``
     optionally carries the LIG residue as an RDKit mol in the exact protonation
     state of this frame, so the system can be rebuilt with the right protomer.
     """
@@ -704,7 +704,7 @@ class SystemState:
 
 @dataclass
 class PHResult:
-    """Per-pH summary for downstream use (e.g. modbinddg/mmgbsa)."""
+    """Per-pH summary for downstream use (e.g. ctmd/mmgbsa)."""
 
     ph: float
     population: float  # joint population fraction of the snapshot's state at this pH

@@ -3,7 +3,7 @@
 Command-line entry point for the protocol of Shekhar et al. (bioRxiv 2026).
 Equilibrates the complex, runs independent well-tempered metadynamics replicas
 that bias the ligand RMSD until the ligand leaves, and reports the c(t) at which
-it left. Unlike ModBinddG there is no unbound state to prepare: the score is a
+it left. There is no unbound state to prepare: the score is a
 property of the bound trajectory alone, which is what makes this cheap enough to
 triage a screen.
 """
@@ -26,14 +26,14 @@ from tqdm import tqdm
 from opensqm.ctmd.config import CTMDSettings
 from opensqm.ctmd.metad import CTMDTrajectory, run_ctmd_replica
 from opensqm.ctmd.score import bootstrap_score, score_replica
-from opensqm.md.platforms import set_platform
-from opensqm.md.run_mmgbsa import MMGBSASettings, run_mmgbsa
-from opensqm.modbind.states import (
+from opensqm.ctmd.states import (
     PreparedState,
     build_bound_state_from_state,
     load_prepared_state,
     save_prepared_state,
 )
+from opensqm.md.platforms import set_platform
+from opensqm.md.run_mmgbsa import MMGBSASettings, run_mmgbsa
 
 RDLogger.DisableLog("rdApp.warning")
 
@@ -125,7 +125,7 @@ def analyze_ctmd(
     ).to_csv(output_path / "replicas.csv", index=False)
 
     # Bare dict: the scores are numeric but config_hash is not, and the repo does
-    # not type these result payloads (see modbind.analyze).
+    # not type these result payloads.
     results: dict = bootstrap_score(
         ct_values,
         residence_times,
@@ -212,9 +212,7 @@ def run_ctmd(
                     mmgbsa_scores[key] = value
             # The backbone restraints this attaches are what pin the reference
             # frame, so the lab-frame ligand RMSD is the protein-aligned one.
-            state = build_bound_state_from_state(
-                mmgbsa_result.snapshot, hydrogen_mass=4.0 * unit.dalton
-            )
+            state = build_bound_state_from_state(mmgbsa_result.snapshot)
             save_prepared_state(state, equil_dir, "bound")
             scores_path.write_text(json.dumps(mmgbsa_scores))
 

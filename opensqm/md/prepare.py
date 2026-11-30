@@ -373,8 +373,7 @@ def create_system(
     """Create an OpenMM System from the forcefield and topology.
 
     ``hydrogen_mass`` applies to explicit solvent. 4 Da (taken from the bonded atom) keeps
-    the 4 fs steps of equilibration, MMGBSA production and CTMD stable. ModBind passes
-    2 Da: its readout is an escape time, and masses change kinetics.
+    the 4 fs steps of equilibration, MMGBSA production and CTMD stable.
     """
     if implicit_solvent:
         system = forcefield.createSystem(

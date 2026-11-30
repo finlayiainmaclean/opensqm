@@ -640,7 +640,7 @@ def _snapshot_from_frame(
     """Wrap the lowest-MMGBSA full solvated frame as a :class:`SystemState`.
 
     ``system`` is left ``None`` (the consumer rebuilds it with the right protomer,
-    as ModBinddG does when it attaches escape restraints); ``ligand`` carries
+    as CTMD does when it attaches backbone restraints); ``ligand`` carries
     ``ligand_rdmol`` placed at this frame's ligand coordinates. The explicit
     topology keeps the ligand first and preserves the RDKit atom order, so a
     positional copy of its coordinates is correct.
@@ -719,7 +719,7 @@ class MMGBSAResult:
     ``output``); ``scores`` is the MMGBSA score series; ``snapshot`` is the global
     lowest-MMGBSA frame as a full solvated :class:`SystemState` (topology with box,
     positions and the winning-protomer ligand placed at the frame pose) for
-    downstream reuse - e.g. as ModBinddG's equilibrated escape starting structure.
+    downstream reuse - e.g. as CTMD's equilibrated starting structure.
     ``contacts`` maps each protein residue label to the fraction (0-1) of production
     frames (pooled over all replicas) in which it contacts the ligand.
     """

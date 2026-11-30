@@ -1,9 +1,8 @@
-"""Build and persist the bound and unbound states for ModBinddG.
+"""Build and persist the restrained bound state that CTMD replicas start from.
 
 The bound state is the ligand-protein complex solvated in water with backbone
-restraints applied distal to the ligand (so the protein cannot unfold at high
-temperature while the ligand is free to escape). The unbound state is the
-ligand alone in a water box. Each prepared state is serialised as a CIF
+restraints applied distal to the ligand, so the protein frame stays pinned while
+the ligand is free to leave. Each prepared state is serialised as a CIF
 structure, an OpenMM ``System`` XML, and a small JSON metadata file so runs can
 resume without re-equilibrating.
 """
@@ -20,23 +19,20 @@ from openmm import XmlSerializer, unit
 from openmm.app import PDBxFile
 
 from opensqm.cph.run_cph import SystemState
-from opensqm.md.equilibrate import EquilibrationSettings, equilibrate
-from opensqm.md.prepare import build_complex_forcefield, create_system, prepare_complex
+from opensqm.md.prepare import build_complex_forcefield, create_system
 from opensqm.md.restraints import add_distal_restraints
 
 if TYPE_CHECKING:
     from openmm.app.topology import Topology
-    from rdkit import Chem
 
 LIGAND_RESNAME = "LIG"
 
 
 @dataclass(kw_only=True)
 class PreparedState(SystemState):
-    """An escape-ready :class:`SystemState` plus ligand bookkeeping."""
+    """A simulation-ready :class:`SystemState` plus the ligand heavy-atom indices."""
 
     ligand_indices: list[int]
-    is_bound: bool
 
 
 def _ligand_heavy_atom_indices(topology: Topology) -> list[int]:
@@ -54,21 +50,17 @@ def _ligand_heavy_atom_indices(topology: Topology) -> list[int]:
 
 def build_bound_state_from_state(
     state: SystemState,
-    hydrogen_mass: unit.Quantity = 2.0 * unit.dalton,
+    hydrogen_mass: unit.Quantity = 4.0 * unit.dalton,
 ) -> PreparedState:
     """Build the restrained bound-state system from a pre-equilibrated snapshot.
 
-    ``hydrogen_mass`` defaults to the 2 Da ModBind's escape times were calibrated on;
-    CTMD passes 4 Da for its 4 fs replicas.
-
-    ``state`` is a CpH lowest-energy frame of the solvated ligand-protein
-    complex - already equilibrated and carrying its periodic box - so its
-    topology/positions are used as-is. Only the OpenMM ``System`` is built (to
-    attach the escape restraints); no re-solvation or re-equilibration is done.
+    ``state`` is a lowest-energy frame of the solvated ligand-protein complex -
+    already equilibrated and carrying its periodic box - so its topology/positions
+    are used as-is. Only the OpenMM ``System`` is built (to attach the backbone
+    restraints); no re-solvation or re-equilibration is done.
 
     The ligand parameters come from ``state.ligand`` (the LIG residue in the
-    exact protonation state of this frame). ``ligand_rdmol`` is a fallback for
-    when CpH did not record one.
+    exact protonation state of this frame).
     """
     if state.ligand is None:
         raise ValueError("build_bound_state_from_state needs a ligand: state.ligand is None ")
@@ -83,9 +75,9 @@ def build_bound_state_from_state(
     )
 
     system = create_system(forcefield, topology, hydrogen_mass=hydrogen_mass)
-    # Restrain protein backbone distal to the ligand so it stays folded at high
-    # temperature while the ligand escapes. Paper: flat-bottom sigma = 3.0 A on
-    # backbone atoms, except residues within 6 A of the binding site (left free).
+    # Restrain protein backbone distal to the ligand so the frame stays put while
+    # the ligand leaves: flat-bottom sigma = 3.0 A on backbone atoms, except
+    # residues within 6 A of the binding site (left free).
     system, _ = add_distal_restraints(
         system,
         positions,
@@ -104,46 +96,6 @@ def build_bound_state_from_state(
         positions=positions,
         system=system,
         ligand_indices=_ligand_heavy_atom_indices(topology),
-        is_bound=True,
-    )
-
-
-def build_unbound_state(
-    ligand_rdmol: Chem.Mol,
-    *,
-    equilibration_config: EquilibrationSettings,
-    box_shape: str = "cube",
-    padding: unit.Quantity = 1.2 * unit.nanometer,
-) -> PreparedState:
-    """Solvate and equilibrate the ligand alone in a water box."""
-    padding_nm = padding.value_in_unit(unit.nanometer)
-
-    logger.info("Preparing unbound ligand (ligand in water)")
-    topology, positions, forcefield = prepare_complex(
-        ligand_rdmol,
-        padding=padding_nm,
-        protein_modeller=None,
-        box_shape=box_shape,
-        solvent_mode="explicit",
-    )
-
-    logger.info("Equilibrating unbound ligand")
-    topology, positions = equilibrate(
-        topology,
-        positions,
-        forcefield,
-        config=equilibration_config,
-    )
-
-    # ModBind's escape times are kinetic, so it keeps the 2 Da it was calibrated on.
-    system = create_system(forcefield, topology, hydrogen_mass=2.0 * unit.dalton)
-
-    return PreparedState(
-        topology=topology,
-        positions=positions,
-        system=system,
-        ligand_indices=_ligand_heavy_atom_indices(topology),
-        is_bound=False,
     )
 
 
@@ -178,7 +130,6 @@ def save_prepared_state(state: PreparedState, directory: Path, name: str) -> Non
         ]
     meta = {
         "ligand_indices": [int(i) for i in state.ligand_indices],
-        "is_bound": bool(state.is_bound),
         "box_vectors_nm": box_vectors_nm,
     }
     _meta_path(directory, name).write_text(json.dumps(meta))
@@ -208,5 +159,4 @@ def load_prepared_state(directory: Path, name: str) -> PreparedState | None:
         positions=cif.positions,
         system=system,
         ligand_indices=list(meta["ligand_indices"]),
-        is_bound=bool(meta["is_bound"]),
     )

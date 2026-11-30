@@ -22,8 +22,8 @@ from opensqm.ctmd.metad import (
 )
 from opensqm.ctmd.run_ctmd import collect_replicas
 from opensqm.ctmd.score import bootstrap_score, commit_frame, rank_ligands, score_replica
+from opensqm.ctmd.states import PreparedState
 from opensqm.md.align import kabsch_rt
-from opensqm.modbind.states import PreparedState
 
 KT_300 = (unit.MOLAR_GAS_CONSTANT_R * 300 * unit.kelvin).value_in_unit(unit.kilojoule_per_mole)
 GAMMA = 10.0
@@ -181,7 +181,6 @@ def _toy_state(n_protein: int = 60, n_ligand: int = 4) -> PreparedState:
         positions=positions * unit.nanometer,
         system=system,
         ligand_indices=list(range(n_protein, n_protein + n_ligand)),
-        is_bound=True,
     )
 
 

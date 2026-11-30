@@ -6,7 +6,7 @@
 #
 # Run (example):
 #   docker run --rm -v "$PWD/work:/work" opensqm \
-#     python -m opensqm.run_modbinddg --protein /work/protein.pdb \
+#     opensqm mmgbsa --protein /work/protein.pdb \
 #       --ligand /work/ligand.sdf --output /work/out
 #
 # For GPU OpenMM, swap the build base to a CUDA tag, e.g.
@@ -64,4 +64,4 @@ ENV PYTHONUNBUFFERED=1 \
     OMP_NUM_THREADS=1
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["python", "-m", "opensqm.run_modbinddg", "--help"]
+CMD ["opensqm", "--help"]
